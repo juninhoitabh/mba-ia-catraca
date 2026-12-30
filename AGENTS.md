@@ -23,6 +23,8 @@ Em worktrees simultâneas, exporte `COMPOSE_PROJECT_NAME` e `CATRACA_PORT` difer
 | Banco, migrações e seed | `src/db/` |
 | Eventos: ciclo de vida, posse e validação | `src/events/` |
 | Área de organizador e página de gestão | `src/management/` |
+| Compra, ingressos, gateway e processamento das respostas | `src/sales/` |
+| Vitrine e "Meus ingressos" | `src/storefront/` |
 | Páginas, formulários e formatos | `src/web/` |
 | Testes | `test/` |
 
@@ -32,7 +34,8 @@ Em worktrees simultâneas, exporte `COMPOSE_PROJECT_NAME` e `CATRACA_PORT` difer
 - Documentos e textos da interface em português do Brasil. Código, testes e commits em inglês.
 - Todo texto de usuário vai para a página pelo template `html`, que escapa os valores.
 - Rotas restritas usam `requireRole`; a posse do recurso é verificada na consulta ao banco.
-- Regra que depende de mais de uma linha roda em `inTransaction`, com lock.
+- Regra que depende de mais de uma linha roda em `inTransaction`, com lock. Trave o evento (`lockEvent`) antes dos ingressos dele, nunca depois.
+- Vagas ocupadas e disponíveis vêm só da view `event_availability`; toda venda passa por `purchaseTicket`.
 - Migração aplicada não é editada; crie a próxima, em ordem numérica.
 - Todo comportamento novo tem teste de caminho feliz e de falha contra o PostgreSQL real.
 - Nunca versione `.env` nem segredo real. Número de cartão não é gravado nem registrado em log.
