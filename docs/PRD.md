@@ -193,6 +193,7 @@ O brief não fecha estes pontos. As escolhas são reversíveis.
 | --- | --- |
 | Organizador comprando ingresso | Não compra; a vitrine vende só para participante |
 | Evento publicado cujo início já passou | Continua à venda: o brief condiciona a venda apenas a publicado e não cancelado (R02) |
+| Publicar rascunho cujo início já passou | Permitido: R01 exige data futura ao criar e ao editar |
 | Editar evento publicado | Permitido, com as mesmas validações da criação (R01, R03) |
 | Check-in em evento cancelado | O campo continua disponível e vale a ordem de mensagens de R10 |
 | Limites | Lotação de até 1.000.000 e preço de até R$ 9.999.999,99 |

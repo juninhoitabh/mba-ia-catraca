@@ -1,0 +1,92 @@
+import type { EventFormValues } from "../events/event-form.ts";
+import type { EventRecord, EventStatus } from "../events/events.ts";
+import { formatDateTime, formatMoney, toLocalInput } from "../web/format.ts";
+import { html, type Html } from "../web/html.ts";
+import { alert } from "../web/page.ts";
+
+const statusLabels: Record<EventStatus, string> = {
+  draft: "rascunho",
+  published: "publicado",
+  cancelled: "cancelado",
+};
+
+export const emptyEventForm: EventFormValues = {
+  name: "",
+  startsAt: "",
+  venue: "",
+  capacity: "",
+  price: "",
+};
+
+export function managementPath(eventId: string): string {
+  return `/organizer/events/${eventId}`;
+}
+
+export function eventListView(events: EventRecord[]): Html {
+  const rows = events.map(
+    (event) => html`<tr>
+<td><a href="${managementPath(event.id)}">${event.name}</a></td>
+<td>${formatDateTime(event.startsAt)}</td>
+<td>${statusLabels[event.status]}</td>
+</tr>`,
+  );
+  return html`<p><a href="/organizer/events/new">Criar evento</a></p>
+${
+  events.length === 0
+    ? html`<p>Nenhum evento criado.</p>`
+    : html`<table>
+<thead><tr><th>Evento</th><th>Início</th><th>Status</th></tr></thead>
+<tbody>${rows}</tbody>
+</table>`
+}`;
+}
+
+export function eventFormView(
+  action: string,
+  submitLabel: string,
+  values: EventFormValues,
+  errors: string[] = [],
+): Html {
+  return html`${errors.map((error) => alert(error))}
+<form method="post" action="${action}">
+<label>Nome <input name="name" value="${values.name}" required></label>
+<label>Início (horário de Brasília)
+<input type="datetime-local" name="startsAt" value="${values.startsAt}" required></label>
+<label>Local <input name="venue" value="${values.venue}" required></label>
+<label>Lotação <input type="number" name="capacity" min="1" value="${values.capacity}" required></label>
+<label>Preço em reais <input name="price" inputmode="decimal" value="${values.price}" required></label>
+<button>${submitLabel}</button>
+</form>`;
+}
+
+export function managementView(
+  event: EventRecord,
+  edit: { values: EventFormValues; errors: string[] } = { values: formValues(event), errors: [] },
+): Html {
+  return html`<p>Status: <strong>${statusLabels[event.status]}</strong></p>
+<p>${formatDateTime(event.startsAt)}, ${event.venue}.
+Lotação: ${event.capacity}. Preço: ${formatMoney(event.priceCents)}.</p>
+${event.status === "draft" ? publishView(event) : null}
+${event.status === "cancelled" ? null : editView(event, edit)}`;
+}
+
+function publishView(event: EventRecord): Html {
+  return html`<form method="post" action="${managementPath(event.id)}/publish">
+<button>Publicar</button>
+</form>`;
+}
+
+function editView(event: EventRecord, edit: { values: EventFormValues; errors: string[] }): Html {
+  return html`<h2>Editar</h2>
+${eventFormView(managementPath(event.id), "Salvar", edit.values, edit.errors)}`;
+}
+
+function formValues(event: EventRecord): EventFormValues {
+  return {
+    name: event.name,
+    startsAt: toLocalInput(event.startsAt),
+    venue: event.venue,
+    capacity: String(event.capacity),
+    price: (event.priceCents / 100).toFixed(2).replace(".", ","),
+  };
+}

@@ -1,10 +1,10 @@
 import cookie from "@fastify/cookie";
 import formbody from "@fastify/formbody";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
-import { requireRole } from "./accounts/access.ts";
 import { accountRoutes } from "./accounts/routes.ts";
 import { findSessionAccount, sessionCookie } from "./accounts/sessions.ts";
 import type { Database } from "./db/database.ts";
+import { managementRoutes } from "./management/routes.ts";
 import { html } from "./web/html.ts";
 import { sendNotFound, sendPage, sendStyles } from "./web/page.ts";
 
@@ -42,10 +42,8 @@ export async function buildApp({ db, logger = false }: AppOptions): Promise<Fast
   app.get("/", (request, reply) =>
     sendPage(request, reply, { title: "Eventos", content: html`<p>Nenhum evento à venda.</p>` }),
   );
-  app.get("/organizer", { preHandler: requireRole("organizer") }, (request, reply) =>
-    sendPage(request, reply, { title: "Meus eventos", content: html`<p>Nenhum evento criado.</p>` }),
-  );
   accountRoutes(app, db);
+  managementRoutes(app, db);
 
   return app;
 }
