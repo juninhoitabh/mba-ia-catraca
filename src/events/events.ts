@@ -1,5 +1,6 @@
 import { inTransaction, type Database, type Queryable } from "../db/database.ts";
 import { newId } from "../ids.ts";
+import { occupiedSeats } from "./availability.ts";
 
 export type EventStatus = "draft" | "published" | "cancelled";
 
@@ -17,7 +18,12 @@ export interface EventRecord extends EventDetails {
   status: EventStatus;
 }
 
+export interface EventOnSale extends EventRecord {
+  availableSeats: number;
+}
+
 export type EventChange = "done" | "not_found" | "event_cancelled";
+export type EventUpdate = EventChange | "capacity_below_occupied";
 
 const eventColumns = `id, organizer_id AS "organizerId", name, starts_at AS "startsAt", venue,
   capacity, price_cents AS "priceCents", status`;
@@ -64,11 +70,18 @@ export async function findOwnedEvent(
   return result.rows[0] ?? null;
 }
 
-export async function listEventsOnSale(db: Queryable): Promise<EventRecord[]> {
-  const result = await db.query<EventRecord>(
-    `SELECT ${eventColumns} FROM events WHERE status = 'published' ORDER BY starts_at, id`,
-  );
+const onSaleQuery = `SELECT ${eventColumns}, available AS "availableSeats"
+  FROM events JOIN event_availability ON event_id = id
+  WHERE status = 'published'`;
+
+export async function listEventsOnSale(db: Queryable): Promise<EventOnSale[]> {
+  const result = await db.query<EventOnSale>(`${onSaleQuery} ORDER BY starts_at, id`);
   return result.rows;
+}
+
+export async function findEventOnSale(db: Queryable, id: string): Promise<EventOnSale | null> {
+  const result = await db.query<EventOnSale>(`${onSaleQuery} AND id = $1`, [id]);
+  return result.rows[0] ?? null;
 }
 
 /** Holds the event row until the transaction ends. Always lock the event before its tickets. */
@@ -85,34 +98,36 @@ export function updateEvent(
   id: string,
   organizerId: string,
   details: EventDetails,
-): Promise<EventChange> {
+): Promise<EventUpdate> {
   return changeOwnedEvent(db, id, organizerId, async (tx) => {
+    if (details.capacity < (await occupiedSeats(tx, id))) return "capacity_below_occupied";
     await tx.query(
       `UPDATE events
        SET name = $2, starts_at = $3, venue = $4, capacity = $5, price_cents = $6
        WHERE id = $1`,
       [id, details.name, details.startsAt, details.venue, details.capacity, details.priceCents],
     );
+    return "done";
   });
 }
 
 export function publishEvent(db: Database, id: string, organizerId: string): Promise<EventChange> {
-  return changeOwnedEvent(db, id, organizerId, async (tx) => {
+  return changeOwnedEvent<EventChange>(db, id, organizerId, async (tx) => {
     await tx.query("UPDATE events SET status = 'published' WHERE id = $1", [id]);
+    return "done";
   });
 }
 
-function changeOwnedEvent(
+function changeOwnedEvent<Result>(
   db: Database,
   id: string,
   organizerId: string,
-  change: (tx: Queryable) => Promise<void>,
-): Promise<EventChange> {
+  change: (tx: Queryable) => Promise<Result>,
+): Promise<Result | EventChange> {
   return inTransaction(db, async (tx) => {
     const event = await lockEvent(tx, id);
     if (event?.organizerId !== organizerId) return "not_found";
     if (event.status === "cancelled") return "event_cancelled";
-    await change(tx);
-    return "done";
+    return change(tx);
   });
 }
