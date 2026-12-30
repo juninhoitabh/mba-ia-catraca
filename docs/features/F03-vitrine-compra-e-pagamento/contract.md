@@ -22,7 +22,6 @@ Produto no ar por `npm run up`, com o gateway no modo padrão; contas da seed do
 | C12 | Visitante faz `POST` de compra e abre `/tickets` | 303 para `/login` nos dois; nenhum ingresso criado |
 | C13 | Com 2 vagas ocupadas, uma delas pendente (final 0003), editar a lotação para 1, 2 e 3 | 1 é rejeitado com 422 e a lotação não muda; 2 e 3 são aceitos |
 | C14 | Comprar a R$ 100,00, mudar o preço para R$ 150,00 e comprar de novo; conferir `price_cents` dos ingressos | 10000 no primeiro e 15000 no segundo |
-
 | C15 | Em evento com lotação 5, disparar ao mesmo tempo 10 compras e edições que reduzem a lotação para 2; repetir em 3 eventos | ao final, vagas ocupadas nunca maiores que a lotação gravada |
 
 ## Mapeamento
