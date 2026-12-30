@@ -13,6 +13,7 @@ import {
   demoParticipant,
   organizerA,
   organizerB,
+  partnerApiKey,
   startTestApp,
 } from "./support/test-app.ts";
 import { approvedCard, buyDirectly, declinedCard, ticketsOf } from "./support/tickets.ts";
@@ -265,4 +266,39 @@ test("purchases, settlements and a cancellation at the same time leave no active
     assert.deepEqual(await statusesOf(id), statuses);
     assert.equal((await buyDirectly(db, id)).result, "event_not_available");
   }
+});
+
+test("the partner API stops selling a cancelled event and shows what happened to its tickets", async () => {
+  const id = await createPublished(organizer, { capacity: "5" });
+  const headers = { "x-api-key": partnerApiKey };
+  const buy = (cardNumber: string) =>
+    app.inject({
+      method: "POST",
+      url: `/api/partner/events/${id}/purchases`,
+      headers,
+      payload: { buyerEmail: "ana@example.com", cardNumber },
+    });
+  const statusOf = async (ticketId: string) =>
+    (await app.inject({ url: `/api/partner/tickets/${ticketId}`, headers })).json().status;
+
+  const confirmed = (await buy(approvedCard)).json().ticketId;
+  await deliverGatewayResponses(db);
+  const awaitingApproval = (await buy(approvedCard)).json().ticketId;
+  const awaitingRefusal = (await buy(declinedCard)).json().ticketId;
+  await cancel(id);
+
+  const listed = (await app.inject({ url: "/api/partner/events", headers })).json();
+  assert.ok(!listed.some((event: { id: string }) => event.id === id));
+  const refused = await buy(approvedCard);
+  assert.equal(refused.statusCode, 404);
+  assert.deepEqual(refused.json(), { error: "event_not_available" });
+
+  const expectStatuses = async () => {
+    assert.equal(await statusOf(confirmed), "refunded");
+    assert.equal(await statusOf(awaitingApproval), "cancelled");
+    assert.equal(await statusOf(awaitingRefusal), "cancelled");
+  };
+  await expectStatuses();
+  await deliverGatewayResponses(db);
+  await expectStatuses();
 });

@@ -21,8 +21,7 @@ export function buyDirectly(
 
 export async function ticketsOf(db: Database, eventId: string) {
   const { rows } = await db.query(
-    `SELECT id, code, status, price_cents, checked_in_at
-     FROM tickets WHERE event_id = $1 ORDER BY created_at, id`,
+    "SELECT * FROM tickets WHERE event_id = $1 ORDER BY created_at, id",
     [eventId],
   );
   return rows;
