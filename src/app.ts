@@ -18,6 +18,20 @@ export interface AppOptions {
   logger?: boolean;
 }
 
+/**
+ * The router answers a malformed percent-encoding by itself, without hooks or error handlers.
+ * Reading it as literal text lets the matching route apply its own checks and answer not found.
+ */
+function readableUrl(url: string): string {
+  const [path] = url.split("?", 1);
+  try {
+    decodeURIComponent(path);
+    return url;
+  } catch {
+    return path.replaceAll("%", "%25") + url.slice(path.length);
+  }
+}
+
 export async function buildApp({
   db,
   gateway,
@@ -26,6 +40,7 @@ export async function buildApp({
 }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger,
+    rewriteUrl: (request) => readableUrl(request.url ?? "/"),
     // Above the size Node accepts for a request line, so a long id is only an unknown id.
     routerOptions: { maxParamLength: 65_536 },
   });

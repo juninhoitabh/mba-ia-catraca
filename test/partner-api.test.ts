@@ -72,11 +72,11 @@ const invalidKeys: Record<string, Record<string, string>> = {
 
 for (const [description, headers] of Object.entries(invalidKeys)) {
   test(`${description} is unauthorized before any other check`, async () => {
-    for (const path of ["/events", "/tickets/tkt_unknown", "/tickets/%00", "/nope", ""]) {
+    for (const path of ["/events", "/tickets/tkt_unknown", "/tickets/%00", "/tickets/%zz", "/nope", ""]) {
       const response = await app.inject({ url: `/api/partner${path}`, headers });
       assertError(response, 401, "unauthorized");
     }
-    for (const eventId of ["evt_unknown", "%00"]) {
+    for (const eventId of ["evt_unknown", "%00", "%zz"]) {
       const response = await app.inject({
         method: "POST",
         url: `/api/partner/events/${eventId}/purchases`,
@@ -139,7 +139,7 @@ test("a purchase is pending until the gateway answers and can be consulted", asy
 });
 
 test("a ticket that does not exist is not found", async () => {
-  for (const id of ["tkt_unknown", "%00", "x".repeat(500)]) {
+  for (const id of ["tkt_unknown", "%00", "%zz", "%ff", "x".repeat(500)]) {
     assertError(await get(`/tickets/${id}`), 404, "ticket_not_found");
   }
 });
@@ -176,7 +176,7 @@ for (const [description, [payload, headers]] of Object.entries(invalidBodies)) {
     const available = await createPublished(organizer, { capacity: "1" });
     const soldOut = await createPublished(organizer, { capacity: "1" });
     await buy(soldOut);
-    for (const id of [available, soldOut, "evt_unknown", "%00"]) {
+    for (const id of [available, soldOut, "evt_unknown", "%00", "%zz"]) {
       assertError(await post(id, payload, headers), 422, "invalid_request");
     }
     assert.deepEqual(await ticketsOf(available), []);
@@ -187,7 +187,7 @@ test("only events on sale can be bought", async () => {
   const draft = await createDraft(organizer);
   const cancelled = await createPublished(organizer);
   await db.query("UPDATE events SET status = 'cancelled' WHERE id = $1", [cancelled]);
-  for (const id of [draft, cancelled, "evt_unknown", "%00", "x".repeat(500)]) {
+  for (const id of [draft, cancelled, "evt_unknown", "%00", "%zz", "x".repeat(500)]) {
     assertError(await buy(id), 404, "event_not_available");
   }
   assert.deepEqual([...(await ticketsOf(draft)), ...(await ticketsOf(cancelled))], []);
@@ -254,11 +254,12 @@ test("the storefront and the API never sell the last seat twice", async () => {
   }
 });
 
-test("a product address that the database cannot read is a not found page", async () => {
+test("a product address that the database or the router cannot read is a not found page", async () => {
   for (const response of [
     await participant.get("/events/%00"),
     await buyOnStorefront("%00"),
     await organizer.get("/organizer/events/%00"),
+    await participant.get("/events/%zz"),
   ]) {
     assert.equal(response.statusCode, 404);
     assert.match(String(response.headers["content-type"]), /^text\/html/);
