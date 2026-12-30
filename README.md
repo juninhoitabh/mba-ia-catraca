@@ -39,4 +39,5 @@ Chave de parceiro (`$KEY`, cabeçalho `X-Api-Key`): `catraca-partner-demo-key`
 - F01, Acesso e ambiente: [docs/features/F01-acesso-e-ambiente](docs/features/F01-acesso-e-ambiente)
 - F02, Gestão de eventos: [docs/features/F02-gestao-de-eventos](docs/features/F02-gestao-de-eventos)
 - F03, Vitrine, compra e pagamento: [docs/features/F03-vitrine-compra-e-pagamento](docs/features/F03-vitrine-compra-e-pagamento)
+- F04, API de parceiros: [docs/features/F04-api-de-parceiros](docs/features/F04-api-de-parceiros)
 - F05, Cancelamento de evento: [docs/features/F05-cancelamento-de-evento](docs/features/F05-cancelamento-de-evento)
