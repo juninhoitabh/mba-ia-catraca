@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { cancelEvent } from "../src/cancellation/cancellation.ts";
+import { readDashboard } from "../src/dashboard/dashboard.ts";
+import { inSnapshot } from "../src/db/database.ts";
+import { findOwnedEvent } from "../src/events/events.ts";
 import { createDraft, createPublished, eventForm } from "./support/events.ts";
 import { deliverGatewayResponses } from "./support/payments.ts";
 import {
@@ -107,11 +111,30 @@ test("a burst that sells out shows exactly the capacity", async () => {
 
 test("nobody but the owner sees the numbers", async () => {
   const id = await createPublished(organizer);
-  for (const browser of [
-    await new Browser(app).signIn(organizerB),
-    participant,
-    new Browser(app),
-  ]) {
-    assert.ok(!/Confirmados|Receita/.test((await browser.get(`/organizer/events/${id}`)).body));
+  for (const [browser, status] of [
+    [await new Browser(app).signIn(organizerB), 404],
+    [participant, 403],
+    [new Browser(app), 303],
+  ] as const) {
+    const response = await browser.get(`/organizer/events/${id}`);
+    assert.equal(response.statusCode, status);
+    assert.ok(!/Confirmados|Receita|100,00/.test(response.body));
   }
+});
+
+test("the event and its numbers come from the same moment, even with a cancellation between", async () => {
+  const id = await createPublished(organizer);
+  await buyOnApi(id);
+  await deliverGatewayResponses(db);
+  const owner = (await db.query("SELECT organizer_id FROM events WHERE id = $1", [id])).rows[0]
+    .organizer_id;
+
+  const { event, dashboard } = await inSnapshot(db, async (tx) => {
+    const event = await findOwnedEvent(tx, id, owner);
+    assert.equal(await cancelEvent(db, id, owner), "done");
+    return { event, dashboard: await readDashboard(tx, id) };
+  });
+  assert.equal(event?.status, "published");
+  assert.deepEqual([dashboard.confirmed, dashboard.refunded], [1, 0]);
+  await assertDashboard(id, ["0", "0", "0", "0", "R$ 0,00", "1"]);
 });
