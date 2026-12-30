@@ -5,15 +5,18 @@ import { accountRoutes } from "./accounts/routes.ts";
 import { findSessionAccount, sessionCookie } from "./accounts/sessions.ts";
 import type { Database } from "./db/database.ts";
 import { managementRoutes } from "./management/routes.ts";
+import type { PaymentGateway } from "./sales/gateway.ts";
+import { storefrontRoutes } from "./storefront/routes.ts";
 import { html } from "./web/html.ts";
 import { sendNotFound, sendPage, sendStyles } from "./web/page.ts";
 
 export interface AppOptions {
   db: Database;
+  gateway: PaymentGateway;
   logger?: boolean;
 }
 
-export async function buildApp({ db, logger = false }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ db, gateway, logger = false }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger });
   await app.register(cookie);
   await app.register(formbody);
@@ -39,11 +42,9 @@ export async function buildApp({ db, logger = false }: AppOptions): Promise<Fast
 
   app.get("/health", () => ({ status: "ok" }));
   app.get("/styles.css", (_request, reply) => sendStyles(reply));
-  app.get("/", (request, reply) =>
-    sendPage(request, reply, { title: "Eventos", content: html`<p>Nenhum evento à venda.</p>` }),
-  );
   accountRoutes(app, db);
   managementRoutes(app, db);
+  storefrontRoutes(app, db, gateway);
 
   return app;
 }

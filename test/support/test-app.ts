@@ -6,6 +6,7 @@ import { connect, type Database } from "../../src/db/database.ts";
 import { migrate } from "../../src/db/migrate.ts";
 import { seed } from "../../src/db/seed.ts";
 import { requiredEnv } from "../../src/env.ts";
+import { simulatedGateway } from "../../src/sales/gateway.ts";
 
 export const demoPassword = "catraca123";
 export const organizerA = "organizador.a@catraca.test";
@@ -30,7 +31,7 @@ export async function startTestApp(): Promise<TestApp> {
   const db = connect(url.href);
   await migrate(db);
   await seed(db);
-  const app = await buildApp({ db });
+  const app = await buildApp({ db, gateway: simulatedGateway });
   after(async () => {
     await app.close();
     await db.end();

@@ -20,7 +20,11 @@ function navigation(request: FastifyRequest): Html {
     return html`<a href="/login">Entrar</a> <a href="/signup">Criar conta</a>`;
   }
   return html`
-    ${account.role === "organizer" ? html`<a href="/organizer">Meus eventos</a>` : null}
+    ${
+      account.role === "organizer"
+        ? html`<a href="/organizer">Meus eventos</a>`
+        : html`<a href="/tickets">Meus ingressos</a>`
+    }
     <span>${account.name}</span>
     <form method="post" action="/logout"><button>Sair</button></form>`;
 }

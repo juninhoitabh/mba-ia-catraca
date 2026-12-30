@@ -66,15 +66,20 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
     if (event.status === "cancelled") return sendChange(request, reply, "event_cancelled");
 
     const values = readEventForm(request.body);
-    const form = validateEventForm(values, new Date());
-    if (!form.ok) {
-      return sendPage(request, reply, {
+    const reject = (errors: string[]) =>
+      sendPage(request, reply, {
         title: event.name,
-        content: managementView(event, { values, errors: form.errors }),
+        content: managementView(event, { values, errors }),
         status: 422,
       });
+
+    const form = validateEventForm(values, new Date());
+    if (!form.ok) return reject(form.errors);
+    const update = await updateEvent(db, event.id, organizerId, form.details);
+    if (update === "capacity_below_occupied") {
+      return reject(["A lotação não pode ficar abaixo das vagas ocupadas."]);
     }
-    return sendChange(request, reply, await updateEvent(db, event.id, organizerId, form.details));
+    return sendChange(request, reply, update);
   });
 
   app.post("/organizer/events/:id/publish", guarded, async (request: EventRequest, reply) => {
