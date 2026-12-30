@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { currentAccount, requireRole } from "../accounts/access.ts";
 import { cancelEvent, type EventCancellation } from "../cancellation/cancellation.ts";
 import { checkIn } from "../check-in/check-in.ts";
+import { readDashboard } from "../dashboard/dashboard.ts";
 import type { Database } from "../db/database.ts";
 import { readEventForm, validateEventForm } from "../events/event-form.ts";
 import {
@@ -10,22 +11,38 @@ import {
   listOwnedEvents,
   publishEvent,
   updateEvent,
+  type EventRecord,
 } from "../events/events.ts";
 import { textField } from "../web/form.ts";
 import { html } from "../web/html.ts";
-import { alert, sendNotFound, sendPage } from "../web/page.ts";
+import { sendNotFound, sendPage } from "../web/page.ts";
 import {
   emptyEventForm,
   eventFormView,
   eventListView,
   managementPath,
   managementView,
+  type ManagementFeedback,
 } from "./views.ts";
 
 type EventRequest = FastifyRequest<{ Params: { id: string } }>;
 
 export function managementRoutes(app: FastifyInstance, db: Database): void {
   const guarded = { preHandler: requireRole("organizer") };
+
+  async function sendManagement(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    event: EventRecord,
+    feedback: ManagementFeedback = {},
+    status = 200,
+  ) {
+    return sendPage(request, reply, {
+      title: event.name,
+      content: managementView(event, await readDashboard(db, event.id), feedback),
+      status,
+    });
+  }
 
   app.get("/organizer", guarded, async (request, reply) =>
     sendPage(request, reply, {
@@ -58,7 +75,7 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
   app.get("/organizer/events/:id", guarded, async (request: EventRequest, reply) => {
     const event = await findOwnedEvent(db, request.params.id, currentAccount(request).id);
     if (!event) return sendNotFound(request, reply);
-    return sendPage(request, reply, { title: event.name, content: managementView(event) });
+    return sendManagement(request, reply, event);
   });
 
   app.post("/organizer/events/:id", guarded, async (request: EventRequest, reply) => {
@@ -69,11 +86,7 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
 
     const values = readEventForm(request.body);
     const reject = (errors: string[]) =>
-      sendPage(request, reply, {
-        title: event.name,
-        content: managementView(event, { edit: { values, errors } }),
-        status: 422,
-      });
+      sendManagement(request, reply, event, { edit: { values, errors } }, 422);
 
     const form = validateEventForm(values, new Date());
     if (!form.ok) return reject(form.errors);
@@ -94,12 +107,8 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
     const event = await findOwnedEvent(db, request.params.id, organizerId);
     if (!event) return sendNotFound(request, reply);
     if (textField(request.body, "confirm") !== "yes") {
-      return sendPage(request, reply, {
-        title: event.name,
-        content: html`${alert("Marque a caixa de confirmação para cancelar o evento.")}
-${managementView(event)}`,
-        status: 422,
-      });
+      const error = "Marque a caixa de confirmação para cancelar o evento.";
+      return sendManagement(request, reply, event, { error }, 422);
     }
     return sendChange(request, reply, await cancelEvent(db, event.id, organizerId));
   });
@@ -110,10 +119,7 @@ ${managementView(event)}`,
     const checkInResult = await checkIn(db, request.params.id, organizerId, code);
     const event = await findOwnedEvent(db, request.params.id, organizerId);
     if (checkInResult === "event_not_found" || !event) return sendNotFound(request, reply);
-    return sendPage(request, reply, {
-      title: event.name,
-      content: managementView(event, { checkInResult }),
-    });
+    return sendManagement(request, reply, event, { checkInResult });
   });
 }
 

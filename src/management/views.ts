@@ -1,4 +1,5 @@
 import type { CheckInResult } from "../check-in/check-in.ts";
+import type { EventDashboard } from "../dashboard/dashboard.ts";
 import type { EventFormValues } from "../events/event-form.ts";
 import type { EventRecord, EventStatus } from "../events/events.ts";
 import { formatDateTime, formatMoney, toLocalInput } from "../web/format.ts";
@@ -22,6 +23,13 @@ const checkInMessages: Record<CheckInResult, string> = {
 interface EventEdit {
   values: EventFormValues;
   errors: string[];
+}
+
+/** What the last operation has to show on the management page. */
+export interface ManagementFeedback {
+  edit?: EventEdit;
+  checkInResult?: CheckInResult;
+  error?: string;
 }
 
 export const emptyEventForm: EventFormValues = {
@@ -75,17 +83,30 @@ export function eventFormView(
 
 export function managementView(
   event: EventRecord,
-  {
-    edit = { values: formValues(event), errors: [] },
-    checkInResult,
-  }: { edit?: EventEdit; checkInResult?: CheckInResult } = {},
+  dashboard: EventDashboard,
+  { edit = { values: formValues(event), errors: [] }, checkInResult, error }: ManagementFeedback,
 ): Html {
-  return html`<p>Status: <strong>${statusLabels[event.status]}</strong></p>
+  return html`${alert(error)}
+<p>Status: <strong>${statusLabels[event.status]}</strong></p>
 <p>${formatDateTime(event.startsAt)}, ${event.venue}.
 Lotação: ${event.capacity}. Preço: ${formatMoney(event.priceCents)}.</p>
+${dashboardView(dashboard)}
 ${event.status === "draft" ? publishView(event) : checkInView(event, checkInResult)}
 ${event.status === "cancelled" ? null : editView(event, edit)}
 ${event.status === "published" ? cancelView(event) : null}`;
+}
+
+function dashboardView(dashboard: EventDashboard): Html {
+  const rows = [
+    ["Confirmados", dashboard.confirmed],
+    ["Pendentes", dashboard.pending],
+    ["Check-ins", dashboard.checkedIn],
+    ["Vagas disponíveis", dashboard.availableSeats],
+    ["Receita", formatMoney(dashboard.revenueCents)],
+    ["Estornados", dashboard.refunded],
+  ].map(([label, value]) => html`<tr><th>${label}</th><td>${value}</td></tr>`);
+  return html`<h2>Painel</h2>
+<table><tbody>${rows}</tbody></table>`;
 }
 
 function publishView(event: EventRecord): Html {
