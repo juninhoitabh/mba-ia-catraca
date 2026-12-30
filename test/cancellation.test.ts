@@ -54,7 +54,9 @@ test("the owner cancels a published event on the management page", async () => {
 
   const page = (await organizer.get(`/organizer/events/${id}`)).body;
   assert.match(page, /Status: <strong>cancelado<\/strong>/);
-  assert.ok(!page.includes(`action="/organizer/events/${id}`));
+  assert.deepEqual(page.match(/action="\/organizer[^"]*"/g), [
+    `action="/organizer/events/${id}/check-in"`,
+  ]);
 });
 
 test("a draft offers no cancellation, refuses it and can still be published", async () => {
