@@ -65,7 +65,7 @@ A prova está nos testes: rajadas de 30 compras para 5 vagas em vários eventos,
 
 ### Resposta assíncrona do gateway
 
-A compra grava o ingresso pendente e o pagamento com o resultado simulado e o horário em que a resposta chega, e responde sem esperar. Um worker na própria aplicação processa as respostas vencidas a cada 200 ms, uma por transação. Como tudo está no banco, uma compra pendente sobrevive a um reinício. O worker só altera ingresso ainda pendente, por isso uma resposta que chega depois do cancelamento não muda nada. O número do cartão não é gravado.
+A compra grava o ingresso pendente e o pagamento com o resultado simulado e o horário a partir do qual a resposta pode ser processada, e responde sem esperar. Um worker na própria aplicação processa as respostas vencidas a cada 200 ms, uma por transação. Como tudo está no banco, uma compra pendente sobrevive a um reinício. O worker só altera ingresso ainda pendente, por isso uma resposta que chega depois do cancelamento não muda nada. O número do cartão não é gravado.
 
 ### Avaliação isolada do implementador
 
