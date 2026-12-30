@@ -11,6 +11,7 @@
 | Chave | verificada em `onRequest`, antes de ler o corpo, com comparação em tempo constante | garante 401 antes de 422 |
 | Corpo inválido | JSON malformado, tipo de conteúdo não suportado, campo ausente ou de outro tipo viram 422 `invalid_request` | o contrato só prevê esse código para o corpo |
 | Texto que o banco não aceita | byte nulo na URL vira 404, tratado como erro da consulta e não em um filtro antes da chave | mantém a ordem 401, 422, 404 |
+| URL com codificação inválida | `%zz` e semelhantes são lidos como texto literal antes do roteamento | sem isso, o Fastify responde 400 por conta própria, antes da chave |
 | Compra | delega a `purchaseTicket` | a regra de lotação tem um único dono (F03) |
 | Conta | `buyerEmail` é gravado no ingresso, sem vínculo com conta | F04-AC7 |
 | Datas | `startsAt` com deslocamento `-03:00` | formato do exemplo do brief |
