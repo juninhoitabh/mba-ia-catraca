@@ -42,5 +42,7 @@ export function safeNextPath(value: string): string {
   const base = "http://catraca.invalid";
   if (!value.startsWith("/") || !URL.canParse(value, base)) return "/";
   const url = new URL(value, base);
-  return url.origin === base ? `${url.pathname}${url.search}` : "/";
+  const path = `${url.pathname}${url.search}`;
+  // Normalizing "/.//host" yields "//host", which browsers read as another site.
+  return url.origin === base && !path.startsWith("//") ? path : "/";
 }

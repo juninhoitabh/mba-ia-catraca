@@ -19,7 +19,9 @@ export async function buildApp({ db, logger = false }: AppOptions): Promise<Fast
   await app.register(formbody);
 
   app.decorateRequest("account", null);
-  app.addHook("onRequest", async (request) => {
+  app.addHook("onRequest", async (request, reply) => {
+    // PostgreSQL rejects NUL in text, so no resource can have it in its address.
+    if (request.url.includes("%00")) return reply.callNotFound();
     const token = request.cookies[sessionCookie];
     if (token) request.account = await findSessionAccount(db, token);
   });
