@@ -19,15 +19,17 @@ Docker, Git e Node LTS. Em máquina compartilhada, exporte `COMPOSE_PROJECT_NAME
 | C09 | `GET /organizer` como visitante, participante da seed e organizador | 303 para `/login`; 403; 200 |
 | C10 | Ler `AGENTS.md` | traz os três comandos, as regras do projeto e o mapa dos artefatos, com caminhos que existem; arquivo específico de ferramenta, se houver, aponta para ele |
 | C11 | Buscar no repositório e no Compose por chave de pagamento ou `.env` exigido | nenhum; o produto subiu em C01 sem configuração |
+| C12 | Login e cadastro com `next` igual a `//evil.test`, `/.//evil.test`, `https://evil.test` e `/organizer?page=2` | os três primeiros voltam para `/`; o último é respeitado |
+| C13 | Ver em `docker compose ps` o endereço da porta publicada | somente `127.0.0.1` |
 
 ## Mapeamento
 
 | Critério do PRD | Itens |
 | --- | --- |
 | F01-AC1 | C01, C02 |
-| F01-AC2 | C03, C04 |
+| F01-AC2 | C03, C04, C13 |
 | F01-AC3 | C05 |
-| F01-AC4 | C06, C07 |
+| F01-AC4 | C06, C07, C12 |
 | F01-AC5 | C02, C08 |
 | F01-AC6 | C09 |
 | F01-AC7 | C10 |

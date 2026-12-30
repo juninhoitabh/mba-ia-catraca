@@ -15,7 +15,7 @@
 | Papel | `organizer` ou `participant`, fixado na criação; o cadastro sempre grava `participant` | organizador vem só da seed |
 | Migrações | arquivos SQL em ordem, aplicados na subida sob advisory lock | repetível |
 | Seed | roda a cada subida e cria só o que falta | repetível, sem apagar dados |
-| Portas | só a do produto é publicada (`CATRACA_PORT`, padrão 8080); o banco fica na rede do Compose | evita conflito na máquina de quem avalia |
+| Portas | só a do produto é publicada (`CATRACA_PORT`, padrão 8080), apenas em `127.0.0.1`; o banco fica na rede do Compose | evita conflito e não expõe credenciais de demonstração na rede |
 | Gates | projeto Compose separado, com banco em memória; cada arquivo de teste usa um banco próprio | não toca nos dados do produto em execução |
 
 ## Contratos para as outras features
