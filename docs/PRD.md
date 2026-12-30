@@ -124,6 +124,7 @@ Uma wave só começa quando as features de que depende estão na `main`, com rel
 - **F04-AC5**: `GET /api/partner/tickets/{ticketId}` responde 200 com `ticketId`, `code`, `eventId`, `status` e `checkedIn`, para ingresso de qualquer canal; inexistente responde 404 `ticket_not_found` (R09).
 - **F04-AC6**: em duas rodadas, cada uma em evento novo com lotação 5, 30 compras simultâneas dão exatamente 5 respostas 202 e 25 respostas 409 (R07).
 - **F04-AC7**: a compra pela API não se vincula a conta de participante, mesmo quando `buyerEmail` é o e-mail de uma conta existente (R06, R09).
+- **F04-AC8**: todo erro é JSON no formato `{"error":"<código>"}`; os IDs são strings, `checkedIn` é booleano e `buyerEmail` precisa ter formato de e-mail.
 
 ### F05: Cancelamento de evento
 
@@ -164,7 +165,7 @@ Um por dependência do grafo. O contrato da feature que consome cobre cada crit�
 | CX-12 | F05 → F06 | Depois do cancelamento, um ingresso que estava confirmado, com ou sem check-in, não libera entrada: a resposta é `Evento cancelado` (R10, R11) |
 | CX-13 | F02 → F07 | O painel fica na página de gestão, restrito ao dono, e acompanha a mudança de lotação (R04, R12, R13) |
 | CX-14 | F03 → F07 | Com vendas a preços diferentes, a receita soma o preço vigente em cada compra; pendentes ocupam vaga no painel e recusados não (R03, R05, R12) |
-| CX-15 | F04 → F07 | Vendas da API e da vitrine somam nos mesmos números. Depois da rajada de 30 compras para 5 vagas com cartão final 0001, o painel mostra, em até 10 segundos, Confirmados 5 e Vagas disponíveis 0 (R07, R12) |
+| CX-15 | F04 → F07 | Vendas da API e da vitrine somam nos mesmos números. Depois de cada uma das duas rajadas de 30 compras para 5 vagas com cartão final 0001, o painel mostra, em até 10 segundos, Confirmados 5 e Vagas disponíveis 0 (R07, R12) |
 | CX-16 | F05 → F07 | Após o cancelamento, o painel mostra Confirmados 0, Pendentes 0, Check-ins 0, Vagas disponíveis 0, Receita `R$ 0,00` e Estornados igual aos confirmados de antes (R05, R11, R12) |
 | CX-17 | F06 → F07 | Cada `Entrada liberada` soma 1 em Check-ins, sem tirar o ingresso de Confirmados; tentativa repetida não soma (R10, R12) |
 
@@ -193,6 +194,8 @@ O brief não fecha estes pontos. As escolhas são reversíveis.
 | Organizador comprando ingresso | Não compra; a vitrine vende só para participante |
 | Evento publicado cujo início já passou | Continua à venda: o brief condiciona a venda apenas a publicado e não cancelado (R02) |
 | Editar evento publicado | Permitido, com as mesmas validações da criação (R01, R03) |
+| Check-in em evento cancelado | O campo continua disponível e vale a ordem de mensagens de R10 |
+| Limites | Lotação de até 1.000.000 e preço de até R$ 9.999.999,99 |
 | Código digitado no check-in | Espaços nas pontas e diferença entre maiúsculas e minúsculas são ignorados |
 | Quando a resposta do gateway "chega" | No momento em que o produto a processa. Se o cancelamento for processado antes, ele prevalece (R11) |
 | Dados após derrubar | Permanecem no volume do Docker; a seed é repetível |
