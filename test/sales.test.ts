@@ -186,26 +186,63 @@ test("the capacity cannot go below the occupied seats, pending ones included", a
   assert.equal(await seatsOf(id), 2);
 });
 
-test("purchases and a capacity cut at the same time never leave the event over capacity", async () => {
-  const organizerId = (await db.query("SELECT id FROM accounts WHERE email = $1", [organizerA]))
-    .rows[0].id;
-  const details = {
-    name: "Corte",
-    venue: "Bar",
-    startsAt: new Date(`${inDays(10)}:00-03:00`),
-    capacity: 2,
-    priceCents: 1000,
-  };
-  for (let round = 0; round < 10; round++) {
-    const id = await createPublished(organizer, { capacity: "5" });
-    await Promise.all([
-      ...Array.from({ length: 4 }, () => buyDirectly(id)),
-      updateEvent(db, id, organizerId, details),
-      ...Array.from({ length: 4 }, () => buyDirectly(id)),
-    ]);
-    const seats = await seatsOf(id);
-    assert.ok(seats !== undefined && seats >= 0, `available seats: ${seats}`);
-  }
+async function eventEdit(id: string, changes: { capacity: number; priceCents: number }) {
+  const { rows } = await db.query("SELECT organizer_id FROM events WHERE id = $1", [id]);
+  const details = { name: "Editado", venue: "Bar", startsAt: new Date(`${inDays(10)}:00-03:00`) };
+  return updateEvent(db, id, rows[0].organizer_id, { ...details, ...changes });
+}
+
+/** Queues the operations behind a held event lock, so they run in the given order. */
+async function runInLockOrder<First, Second>(
+  eventId: string,
+  first: () => Promise<First>,
+  second: () => Promise<Second>,
+): Promise<[First, Second]> {
+  return inTransaction(db, async (tx) => {
+    await lockEvent(tx, eventId);
+    const firstResult = first();
+    await waitForBlockedQueries(1);
+    const secondResult = second();
+    await waitForBlockedQueries(2);
+    return { results: Promise.all([firstResult, secondResult]) };
+  }).then(({ results }) => results);
+}
+
+test("a capacity cut that waits for a purchase counts the seat it took", async () => {
+  const id = await createPublished(organizer, { capacity: "3" });
+  await buyDirectly(id);
+  const [purchase, edit] = await runInLockOrder(
+    id,
+    () => buyDirectly(id),
+    () => eventEdit(id, { capacity: 1, priceCents: 1000 }),
+  );
+  assert.equal(purchase.result, "purchased");
+  assert.equal(edit, "capacity_below_occupied");
+  assert.equal(await seatsOf(id), 1);
+});
+
+test("a purchase that waits for an edit uses the new capacity and the new price", async () => {
+  const id = await createPublished(organizer, { capacity: "3", price: "100,00" });
+  await buyDirectly(id);
+  const [cut, refused] = await runInLockOrder(
+    id,
+    () => eventEdit(id, { capacity: 1, priceCents: 15000 }),
+    () => buyDirectly(id),
+  );
+  assert.equal(cut, "done");
+  assert.equal(refused.result, "sold_out");
+
+  const [raise, purchase] = await runInLockOrder(
+    id,
+    () => eventEdit(id, { capacity: 2, priceCents: 20000 }),
+    () => buyDirectly(id),
+  );
+  assert.equal(raise, "done");
+  assert.equal(purchase.result, "purchased");
+  assert.deepEqual(
+    (await ticketsOf(id)).map((ticket) => ticket.price_cents),
+    [10000, 20000],
+  );
 });
 
 test("a price change only affects later purchases", async () => {

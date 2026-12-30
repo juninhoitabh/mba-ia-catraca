@@ -31,6 +31,8 @@ test("an event is born as draft and goes on sale only after being published", as
   assert.match(page.body, /Status: <strong>rascunho<\/strong>/);
   assert.match(page.body, /Jazz no Porão/);
   assert.match(page.body, /Lotação: 2\. Preço: R\$ 100,00\./);
+  assert.ok(page.body.includes(`action="/organizer/events/${id}"`));
+  assert.ok(page.body.includes(`action="/organizer/events/${id}/publish"`));
   assert.ok(!(await onSaleIds()).includes(id));
 
   await a.post(`/organizer/events/${id}/publish`);
@@ -92,7 +94,13 @@ test("a published event can be edited and stays published", async () => {
   const id = await createPublished(a);
   const response = await a.post(
     `/organizer/events/${id}`,
-    eventForm({ name: "Samba", venue: "Praça", capacity: "3", price: "150,00" }),
+    eventForm({
+      name: "Samba",
+      startsAt: "2099-01-05T21:00",
+      venue: "Praça",
+      capacity: "3",
+      price: "150,00",
+    }),
   );
   assert.equal(response.statusCode, 303);
   const event = await storedEvent(id);
@@ -100,6 +108,7 @@ test("a published event can be edited and stays published", async () => {
     [event.name, event.venue, event.capacity, event.price_cents, event.status],
     ["Samba", "Praça", 3, 15000, "published"],
   );
+  assert.equal(toLocalIso(event.starts_at), "2099-01-05T21:00:00-03:00");
 });
 
 test("a cancelled event cannot be edited or published", async () => {
