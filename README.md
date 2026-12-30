@@ -37,3 +37,4 @@ Chave de parceiro (`$KEY`, cabeçalho `X-Api-Key`): `catraca-partner-demo-key`
 - Estado do projeto: [docs/state.json](docs/state.json)
 - Guia dos agentes: [AGENTS.md](AGENTS.md)
 - F01, Acesso e ambiente: [docs/features/F01-acesso-e-ambiente](docs/features/F01-acesso-e-ambiente)
+- F02, Gestão de eventos: [docs/features/F02-gestao-de-eventos](docs/features/F02-gestao-de-eventos)
