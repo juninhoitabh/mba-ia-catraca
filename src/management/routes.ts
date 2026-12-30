@@ -2,7 +2,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { currentAccount, requireRole } from "../accounts/access.ts";
 import { cancelEvent, type EventCancellation } from "../cancellation/cancellation.ts";
 import { checkIn } from "../check-in/check-in.ts";
-import type { Database } from "../db/database.ts";
+import { readDashboard } from "../dashboard/dashboard.ts";
+import { inSnapshot, type Database } from "../db/database.ts";
 import { readEventForm, validateEventForm } from "../events/event-form.ts";
 import {
   createEvent,
@@ -13,19 +14,40 @@ import {
 } from "../events/events.ts";
 import { textField } from "../web/form.ts";
 import { html } from "../web/html.ts";
-import { alert, sendNotFound, sendPage } from "../web/page.ts";
+import { sendNotFound, sendPage } from "../web/page.ts";
 import {
   emptyEventForm,
   eventFormView,
   eventListView,
   managementPath,
   managementView,
+  type ManagementFeedback,
 } from "./views.ts";
 
 type EventRequest = FastifyRequest<{ Params: { id: string } }>;
 
 export function managementRoutes(app: FastifyInstance, db: Database): void {
   const guarded = { preHandler: requireRole("organizer") };
+
+  async function sendManagement(
+    request: EventRequest,
+    reply: FastifyReply,
+    feedback: ManagementFeedback = {},
+    status = 200,
+  ) {
+    const { id } = request.params;
+    // One snapshot, so the event and its numbers never describe different moments.
+    const page = await inSnapshot(db, async (tx) => {
+      const event = await findOwnedEvent(tx, id, currentAccount(request).id);
+      return event && { event, dashboard: await readDashboard(tx, id) };
+    });
+    if (!page) return sendNotFound(request, reply);
+    return sendPage(request, reply, {
+      title: page.event.name,
+      content: managementView(page.event, page.dashboard, feedback),
+      status,
+    });
+  }
 
   app.get("/organizer", guarded, async (request, reply) =>
     sendPage(request, reply, {
@@ -55,11 +77,9 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
     return reply.redirect(managementPath(id), 303);
   });
 
-  app.get("/organizer/events/:id", guarded, async (request: EventRequest, reply) => {
-    const event = await findOwnedEvent(db, request.params.id, currentAccount(request).id);
-    if (!event) return sendNotFound(request, reply);
-    return sendPage(request, reply, { title: event.name, content: managementView(event) });
-  });
+  app.get("/organizer/events/:id", guarded, (request: EventRequest, reply) =>
+    sendManagement(request, reply),
+  );
 
   app.post("/organizer/events/:id", guarded, async (request: EventRequest, reply) => {
     const organizerId = currentAccount(request).id;
@@ -69,11 +89,7 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
 
     const values = readEventForm(request.body);
     const reject = (errors: string[]) =>
-      sendPage(request, reply, {
-        title: event.name,
-        content: managementView(event, { edit: { values, errors } }),
-        status: 422,
-      });
+      sendManagement(request, reply, { edit: { values, errors } }, 422);
 
     const form = validateEventForm(values, new Date());
     if (!form.ok) return reject(form.errors);
@@ -94,12 +110,8 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
     const event = await findOwnedEvent(db, request.params.id, organizerId);
     if (!event) return sendNotFound(request, reply);
     if (textField(request.body, "confirm") !== "yes") {
-      return sendPage(request, reply, {
-        title: event.name,
-        content: html`${alert("Marque a caixa de confirmação para cancelar o evento.")}
-${managementView(event)}`,
-        status: 422,
-      });
+      const error = "Marque a caixa de confirmação para cancelar o evento.";
+      return sendManagement(request, reply, { error }, 422);
     }
     return sendChange(request, reply, await cancelEvent(db, event.id, organizerId));
   });
@@ -108,12 +120,8 @@ ${managementView(event)}`,
     const organizerId = currentAccount(request).id;
     const code = textField(request.body, "code");
     const checkInResult = await checkIn(db, request.params.id, organizerId, code);
-    const event = await findOwnedEvent(db, request.params.id, organizerId);
-    if (checkInResult === "event_not_found" || !event) return sendNotFound(request, reply);
-    return sendPage(request, reply, {
-      title: event.name,
-      content: managementView(event, { checkInResult }),
-    });
+    if (checkInResult === "event_not_found") return sendNotFound(request, reply);
+    return sendManagement(request, reply, { checkInResult });
   });
 }
 

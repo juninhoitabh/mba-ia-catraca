@@ -27,6 +27,7 @@ Em worktrees simultâneas, exporte `COMPOSE_PROJECT_NAME` e `CATRACA_PORT` difer
 | API de parceiros | `src/partner-api/` |
 | Cancelamento de evento | `src/cancellation/` |
 | Check-in | `src/check-in/` |
+| Painel do evento | `src/dashboard/` |
 | Vitrine e "Meus ingressos" | `src/storefront/` |
 | Páginas, formulários e formatos | `src/web/` |
 | Testes | `test/` |

@@ -8,6 +8,6 @@
     { "id": "F04", "name": "API de parceiros", "wave": 4, "status": "done", "path": "docs/features/F04-api-de-parceiros", "latestReport": "docs/features/F04-api-de-parceiros/reports/evaluation-02.md" },
     { "id": "F05", "name": "Cancelamento de evento", "wave": 4, "status": "done", "path": "docs/features/F05-cancelamento-de-evento", "latestReport": "docs/features/F05-cancelamento-de-evento/reports/evaluation-01.md" },
     { "id": "F06", "name": "Check-in", "wave": 5, "status": "done", "path": "docs/features/F06-check-in", "latestReport": "docs/features/F06-check-in/reports/evaluation-01.md" },
-    { "id": "F07", "name": "Painel do evento", "wave": 6, "status": "not_started", "path": null, "latestReport": null }
+    { "id": "F07", "name": "Painel do evento", "wave": 6, "status": "done", "path": "docs/features/F07-painel-do-evento", "latestReport": "docs/features/F07-painel-do-evento/reports/evaluation-02.md" }
   ]
 }
