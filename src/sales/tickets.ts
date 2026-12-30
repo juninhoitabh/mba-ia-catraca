@@ -26,6 +26,14 @@ export interface ParticipantTicket {
   startsAt: Date;
 }
 
+export interface TicketRecord {
+  id: string;
+  code: string;
+  eventId: string;
+  status: TicketStatus;
+  checkedIn: boolean;
+}
+
 // Without 0, O, 1 and I, which are easily confused when typed at the door.
 const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -75,4 +83,13 @@ export async function listParticipantTickets(
     [participantId],
   );
   return result.rows;
+}
+
+export async function findTicket(db: Queryable, id: string): Promise<TicketRecord | null> {
+  const result = await db.query<TicketRecord>(
+    `SELECT id, code, event_id AS "eventId", status, checked_in_at IS NOT NULL AS "checkedIn"
+     FROM tickets WHERE id = $1`,
+    [id],
+  );
+  return result.rows[0] ?? null;
 }
