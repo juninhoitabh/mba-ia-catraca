@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { currentAccount, requireRole } from "../accounts/access.ts";
 import { cancelEvent, type EventCancellation } from "../cancellation/cancellation.ts";
+import { checkIn } from "../check-in/check-in.ts";
 import type { Database } from "../db/database.ts";
 import { readEventForm, validateEventForm } from "../events/event-form.ts";
 import {
@@ -70,7 +71,7 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
     const reject = (errors: string[]) =>
       sendPage(request, reply, {
         title: event.name,
-        content: managementView(event, { values, errors }),
+        content: managementView(event, { edit: { values, errors } }),
         status: 422,
       });
 
@@ -101,6 +102,18 @@ ${managementView(event)}`,
       });
     }
     return sendChange(request, reply, await cancelEvent(db, event.id, organizerId));
+  });
+
+  app.post("/organizer/events/:id/check-in", guarded, async (request: EventRequest, reply) => {
+    const organizerId = currentAccount(request).id;
+    const code = textField(request.body, "code");
+    const checkInResult = await checkIn(db, request.params.id, organizerId, code);
+    const event = await findOwnedEvent(db, request.params.id, organizerId);
+    if (checkInResult === "event_not_found" || !event) return sendNotFound(request, reply);
+    return sendPage(request, reply, {
+      title: event.name,
+      content: managementView(event, { checkInResult }),
+    });
   });
 }
 
