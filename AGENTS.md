@@ -34,7 +34,7 @@ Em worktrees simultâneas, exporte `COMPOSE_PROJECT_NAME` e `CATRACA_PORT` difer
 - Documentos e textos da interface em português do Brasil. Código, testes e commits em inglês.
 - Todo texto de usuário vai para a página pelo template `html`, que escapa os valores.
 - Rotas restritas usam `requireRole`; a posse do recurso é verificada na consulta ao banco.
-- Regra que depende de mais de uma linha roda em `inTransaction`, com lock. Trave o evento (`lockEvent`) antes dos ingressos dele, nunca depois.
+- Regra que depende de mais de uma linha roda em `inTransaction`, com lock. Compra, edição, cancelamento e check-in travam o evento (`lockEvent`) e só depois os ingressos dele. O worker trava um pagamento e o ingresso correspondente e nunca pede o lock do evento; ninguém mais trava pagamentos existentes.
 - Vagas ocupadas e disponíveis vêm só da view `event_availability`; toda venda passa por `purchaseTicket`.
 - Migração aplicada não é editada; crie a próxima, em ordem numérica.
 - Todo comportamento novo tem teste de caminho feliz e de falha contra o PostgreSQL real.
