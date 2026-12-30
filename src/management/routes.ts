@@ -1,0 +1,101 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { currentAccount, requireRole } from "../accounts/access.ts";
+import type { Database } from "../db/database.ts";
+import { readEventForm, validateEventForm } from "../events/event-form.ts";
+import {
+  createEvent,
+  findOwnedEvent,
+  listOwnedEvents,
+  publishEvent,
+  updateEvent,
+  type EventChange,
+} from "../events/events.ts";
+import { html } from "../web/html.ts";
+import { sendNotFound, sendPage } from "../web/page.ts";
+import {
+  emptyEventForm,
+  eventFormView,
+  eventListView,
+  managementPath,
+  managementView,
+} from "./views.ts";
+
+type EventRequest = FastifyRequest<{ Params: { id: string } }>;
+
+export function managementRoutes(app: FastifyInstance, db: Database): void {
+  const guarded = { preHandler: requireRole("organizer") };
+
+  app.get("/organizer", guarded, async (request, reply) =>
+    sendPage(request, reply, {
+      title: "Meus eventos",
+      content: eventListView(await listOwnedEvents(db, currentAccount(request).id)),
+    }),
+  );
+
+  app.get("/organizer/events/new", guarded, (request, reply) =>
+    sendPage(request, reply, {
+      title: "Criar evento",
+      content: eventFormView("/organizer/events", "Criar", emptyEventForm),
+    }),
+  );
+
+  app.post("/organizer/events", guarded, async (request, reply) => {
+    const values = readEventForm(request.body);
+    const form = validateEventForm(values, new Date());
+    if (!form.ok) {
+      return sendPage(request, reply, {
+        title: "Criar evento",
+        content: eventFormView("/organizer/events", "Criar", values, form.errors),
+        status: 422,
+      });
+    }
+    const id = await createEvent(db, currentAccount(request).id, form.details);
+    return reply.redirect(managementPath(id), 303);
+  });
+
+  app.get("/organizer/events/:id", guarded, async (request: EventRequest, reply) => {
+    const event = await findOwnedEvent(db, request.params.id, currentAccount(request).id);
+    if (!event) return sendNotFound(request, reply);
+    return sendPage(request, reply, { title: event.name, content: managementView(event) });
+  });
+
+  app.post("/organizer/events/:id", guarded, async (request: EventRequest, reply) => {
+    const organizerId = currentAccount(request).id;
+    const event = await findOwnedEvent(db, request.params.id, organizerId);
+    if (!event) return sendNotFound(request, reply);
+    if (event.status === "cancelled") return sendChange(request, reply, "event_cancelled");
+
+    const values = readEventForm(request.body);
+    const form = validateEventForm(values, new Date());
+    if (!form.ok) {
+      return sendPage(request, reply, {
+        title: event.name,
+        content: managementView(event, { values, errors: form.errors }),
+        status: 422,
+      });
+    }
+    return sendChange(request, reply, await updateEvent(db, event.id, organizerId, form.details));
+  });
+
+  app.post("/organizer/events/:id/publish", guarded, async (request: EventRequest, reply) => {
+    const organizerId = currentAccount(request).id;
+    return sendChange(request, reply, await publishEvent(db, request.params.id, organizerId));
+  });
+}
+
+function sendChange(request: EventRequest, reply: FastifyReply, change: EventChange) {
+  const path = managementPath(request.params.id);
+  switch (change) {
+    case "done":
+      return reply.redirect(path, 303);
+    case "not_found":
+      return sendNotFound(request, reply);
+    case "event_cancelled":
+      return sendPage(request, reply, {
+        title: "Evento cancelado",
+        content: html`<p>O evento foi cancelado e não pode ser alterado.</p>
+<p><a href="${path}">Voltar ao evento</a></p>`,
+        status: 409,
+      });
+  }
+}
