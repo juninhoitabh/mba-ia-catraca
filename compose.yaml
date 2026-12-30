@@ -23,7 +23,7 @@ services:
       DATABASE_URL: postgres://catraca:catraca@db:5432/catraca
       PARTNER_API_KEY: ${PARTNER_API_KEY:-catraca-partner-demo-key}
     ports:
-      - "${CATRACA_PORT:-8080}:3000"
+      - "127.0.0.1:${CATRACA_PORT:-8080}:3000"
     depends_on:
       db:
         condition: service_healthy
