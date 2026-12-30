@@ -10,7 +10,12 @@ const db = connect(requiredEnv("DATABASE_URL"));
 await migrate(db);
 await seed(db);
 
-const app = await buildApp({ db, gateway: simulatedGateway, logger: true });
+const app = await buildApp({
+  db,
+  gateway: simulatedGateway,
+  partnerApiKey: requiredEnv("PARTNER_API_KEY"),
+  logger: true,
+});
 await app.listen({ host: "0.0.0.0", port: 3000 });
 const stopSettlementWorker = startSettlementWorker(db);
 
