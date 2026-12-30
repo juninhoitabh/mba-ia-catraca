@@ -67,7 +67,8 @@ export function managementView(
 <p>${formatDateTime(event.startsAt)}, ${event.venue}.
 Lotação: ${event.capacity}. Preço: ${formatMoney(event.priceCents)}.</p>
 ${event.status === "draft" ? publishView(event) : null}
-${event.status === "cancelled" ? null : editView(event, edit)}`;
+${event.status === "cancelled" ? null : editView(event, edit)}
+${event.status === "published" ? cancelView(event) : null}`;
 }
 
 function publishView(event: EventRecord): Html {
@@ -79,6 +80,17 @@ function publishView(event: EventRecord): Html {
 function editView(event: EventRecord, edit: { values: EventFormValues; errors: string[] }): Html {
   return html`<h2>Editar</h2>
 ${eventFormView(managementPath(event.id), "Salvar", edit.values, edit.errors)}`;
+}
+
+function cancelView(event: EventRecord): Html {
+  return html`<h2>Cancelar evento</h2>
+<p>O cancelamento é irreversível: o evento sai de venda, os ingressos confirmados são estornados
+e os pendentes são cancelados.</p>
+<form method="post" action="${managementPath(event.id)}/cancel">
+<label><input type="checkbox" name="confirm" value="yes" required>
+Entendo que o cancelamento não pode ser desfeito</label>
+<button>Cancelar evento</button>
+</form>`;
 }
 
 function formValues(event: EventRecord): EventFormValues {

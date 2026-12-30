@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { currentAccount, requireRole } from "../accounts/access.ts";
+import { cancelEvent, type EventCancellation } from "../cancellation/cancellation.ts";
 import type { Database } from "../db/database.ts";
 import { readEventForm, validateEventForm } from "../events/event-form.ts";
 import {
@@ -8,10 +9,10 @@ import {
   listOwnedEvents,
   publishEvent,
   updateEvent,
-  type EventChange,
 } from "../events/events.ts";
+import { textField } from "../web/form.ts";
 import { html } from "../web/html.ts";
-import { sendNotFound, sendPage } from "../web/page.ts";
+import { alert, sendNotFound, sendPage } from "../web/page.ts";
 import {
   emptyEventForm,
   eventFormView,
@@ -86,9 +87,24 @@ export function managementRoutes(app: FastifyInstance, db: Database): void {
     const organizerId = currentAccount(request).id;
     return sendChange(request, reply, await publishEvent(db, request.params.id, organizerId));
   });
+
+  app.post("/organizer/events/:id/cancel", guarded, async (request: EventRequest, reply) => {
+    const organizerId = currentAccount(request).id;
+    const event = await findOwnedEvent(db, request.params.id, organizerId);
+    if (!event) return sendNotFound(request, reply);
+    if (textField(request.body, "confirm") !== "yes") {
+      return sendPage(request, reply, {
+        title: event.name,
+        content: html`${alert("Marque a caixa de confirmação para cancelar o evento.")}
+${managementView(event)}`,
+        status: 422,
+      });
+    }
+    return sendChange(request, reply, await cancelEvent(db, event.id, organizerId));
+  });
 }
 
-function sendChange(request: EventRequest, reply: FastifyReply, change: EventChange) {
+function sendChange(request: EventRequest, reply: FastifyReply, change: EventCancellation) {
   const path = managementPath(request.params.id);
   switch (change) {
     case "done":
@@ -99,6 +115,13 @@ function sendChange(request: EventRequest, reply: FastifyReply, change: EventCha
       return sendPage(request, reply, {
         title: "Evento cancelado",
         content: html`<p>O evento foi cancelado e não pode ser alterado.</p>
+<p><a href="${path}">Voltar ao evento</a></p>`,
+        status: 409,
+      });
+    case "event_not_published":
+      return sendPage(request, reply, {
+        title: "Evento em rascunho",
+        content: html`<p>Um rascunho não pode ser cancelado.</p>
 <p><a href="${path}">Voltar ao evento</a></p>`,
         status: 409,
       });

@@ -25,6 +25,7 @@ Em worktrees simultâneas, exporte `COMPOSE_PROJECT_NAME` e `CATRACA_PORT` difer
 | Área de organizador e página de gestão | `src/management/` |
 | Compra, ingressos, gateway e processamento das respostas | `src/sales/` |
 | API de parceiros | `src/partner-api/` |
+| Cancelamento de evento | `src/cancellation/` |
 | Vitrine e "Meus ingressos" | `src/storefront/` |
 | Páginas, formulários e formatos | `src/web/` |
 | Testes | `test/` |

@@ -13,9 +13,8 @@ import {
   partnerApiKey,
   startTestApp,
 } from "./support/test-app.ts";
+import { approvedCard, declinedCard, ticketsOf } from "./support/tickets.ts";
 
-const approvedCard = "4000000000000001";
-const declinedCard = "4000000000000002";
 const validPurchase = { buyerEmail: "ana@example.com", cardNumber: approvedCard };
 
 const { app, db } = await startTestApp();
@@ -54,11 +53,6 @@ async function listedEvent(id: string) {
 }
 
 const seatsOf = async (id: string) => (await listedEvent(id))?.availableSeats;
-
-async function ticketsOf(eventId: string) {
-  const { rows } = await db.query("SELECT * FROM tickets WHERE event_id = $1", [eventId]);
-  return rows;
-}
 
 const countStatus = (responses: LightMyRequestResponse[], status: number) =>
   responses.filter((response) => response.statusCode === status).length;
@@ -119,7 +113,7 @@ test("a purchase is pending until the gateway answers and can be consulted", asy
   const response = await buy(id);
   assert.equal(response.statusCode, 202);
   const { ticketId, code } = response.json();
-  const [ticket] = await ticketsOf(id);
+  const [ticket] = await ticketsOf(db, id);
   assert.deepEqual(response.json(), { ticketId: ticket.id, code: ticket.code, status: "pending" });
   assert.equal(await seatsOf(id), 1);
 
@@ -179,7 +173,7 @@ for (const [description, [payload, headers]] of Object.entries(invalidBodies)) {
     for (const id of [available, soldOut, "evt_unknown", "%00", "%zz"]) {
       assertError(await post(id, payload, headers), 422, "invalid_request");
     }
-    assert.deepEqual(await ticketsOf(available), []);
+    assert.deepEqual(await ticketsOf(db, available), []);
   });
 }
 
@@ -190,13 +184,13 @@ test("only events on sale can be bought", async () => {
   for (const id of [draft, cancelled, "evt_unknown", "%00", "%zz", "x".repeat(500)]) {
     assertError(await buy(id), 404, "event_not_available");
   }
-  assert.deepEqual([...(await ticketsOf(draft)), ...(await ticketsOf(cancelled))], []);
+  assert.deepEqual([...(await ticketsOf(db, draft)), ...(await ticketsOf(db, cancelled))], []);
 });
 
 test("the storefront and the API sell the same seats", async () => {
   const id = await createPublished(organizer, { capacity: "2" });
   assert.equal((await buyOnStorefront(id)).statusCode, 303);
-  const [ticket] = await ticketsOf(id);
+  const [ticket] = await ticketsOf(db, id);
   assert.equal(await seatsOf(id), 1);
   assert.equal((await buy(id)).statusCode, 202);
   assert.equal(await seatsOf(id), 0);
@@ -226,7 +220,7 @@ test("a declined purchase releases the seat in both channels", async () => {
 test("a partner sale is not linked to the account with the same e-mail", async () => {
   const id = await createPublished(organizer);
   const { code } = (await buy(id, { buyerEmail: demoParticipant })).json();
-  const [ticket] = await ticketsOf(id);
+  const [ticket] = await ticketsOf(db, id);
   assert.equal(ticket.buyer_email, demoParticipant);
   assert.equal(ticket.participant_id, null);
   assert.ok(!(await participant.get("/tickets")).body.includes(code));
@@ -238,7 +232,7 @@ test("a burst of 30 purchases sells exactly the 5 seats", async () => {
     const responses = await Promise.all(Array.from({ length: 30 }, () => buy(id)));
     assert.equal(countStatus(responses, 202), 5);
     assert.equal(countStatus(responses, 409), 25);
-    assert.equal((await ticketsOf(id)).length, 5);
+    assert.equal((await ticketsOf(db, id)).length, 5);
   }
 });
 
@@ -250,7 +244,7 @@ test("the storefront and the API never sell the last seat twice", async () => {
     );
     assert.equal(countStatus(responses, 303) + countStatus(responses, 202), 1);
     assert.equal(countStatus(responses, 409), 19);
-    assert.equal((await ticketsOf(id)).length, 1);
+    assert.equal((await ticketsOf(db, id)).length, 1);
   }
 });
 

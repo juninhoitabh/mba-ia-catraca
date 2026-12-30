@@ -7,6 +7,7 @@ const styles = `
   header { border-bottom: 1px solid #ccc; justify-content: space-between; padding-bottom: 1rem; }
   label { display: block; margin: .75rem 0; }
   input { display: block; font: inherit; padding: .4rem; width: 100%; box-sizing: border-box; }
+  input[type=checkbox] { display: inline; width: auto; }
   button { font: inherit; padding: .4rem 1rem; }
   table { border-collapse: collapse; width: 100%; }
   th, td { border-bottom: 1px solid #ddd; padding: .5rem; text-align: left; }
