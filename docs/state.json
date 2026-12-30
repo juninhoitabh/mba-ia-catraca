@@ -1,0 +1,13 @@
+{
+  "project": "catraca",
+  "prd": "docs/PRD.md",
+  "features": [
+    { "id": "F01", "name": "Acesso e ambiente", "wave": 1, "status": "in_evaluation", "path": "docs/features/F01-acesso-e-ambiente", "latestReport": null },
+    { "id": "F02", "name": "Gestão de eventos", "wave": 2, "status": "not_started", "path": null, "latestReport": null },
+    { "id": "F03", "name": "Vitrine, compra e pagamento", "wave": 3, "status": "not_started", "path": null, "latestReport": null },
+    { "id": "F04", "name": "API de parceiros", "wave": 4, "status": "not_started", "path": null, "latestReport": null },
+    { "id": "F05", "name": "Cancelamento de evento", "wave": 4, "status": "not_started", "path": null, "latestReport": null },
+    { "id": "F06", "name": "Check-in", "wave": 5, "status": "not_started", "path": null, "latestReport": null },
+    { "id": "F07", "name": "Painel do evento", "wave": 6, "status": "not_started", "path": null, "latestReport": null }
+  ]
+}
